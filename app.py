@@ -21,7 +21,7 @@ import sys
 # Agregar el directorio raíz al path para imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from flask import Flask, request, jsonify, render_template_string, send_file
+from flask import Flask, request, jsonify, render_template, send_file
 from werkzeug.utils import secure_filename
 
 from core.route import Route, PassengerLoad
@@ -30,9 +30,19 @@ from core.analyzer import BruteForceAnalyzer
 from core.data_loader import generate_simulated_routes, load_routes_from_excel, generate_excel_template
 from core.sorting import compare_algorithms
 
-app = Flask(__name__)
+# Carpetas portables (Windows / Linux)
+import tempfile
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_DIR = os.path.join(tempfile.gettempdir(), 'bus_uploads')
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, 'templates'),
+    static_folder=os.path.join(BASE_DIR, 'static'),
+)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16 MB max upload
-app.config['UPLOAD_FOLDER'] = '/tmp/bus_uploads'
+app.config['UPLOAD_FOLDER'] = UPLOAD_DIR
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
 # ─── Estado global (en producción: usar BD) ──────────────
@@ -322,7 +332,7 @@ def upload_excel():
 @app.route('/api/download-template', methods=['GET'])
 def download_template():
     """Descarga la plantilla Excel para carga de rutas."""
-    template_path = '/tmp/plantilla_rutas.xlsx'
+    template_path = os.path.join(tempfile.gettempdir(), 'plantilla_rutas.xlsx')
     generate_excel_template(template_path)
     return send_file(
         template_path,
@@ -347,12 +357,10 @@ def health():
     return jsonify({"status": "ok", "routes_loaded": len(_routes)})
 
 
-# ─── Importar y registrar la interfaz web ─────────────────
-from web_ui import HTML_TEMPLATE
-
+# ─── Interfaz web (templates + static) ───────────────────
 @app.route('/')
 def index():
-    return render_template_string(HTML_TEMPLATE)
+    return render_template('index.html')
 
 
 if __name__ == '__main__':
